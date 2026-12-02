@@ -218,7 +218,7 @@ test('noise model: a flaky test is learned as noise and not blamed on changes', 
 });
 
 test('a change that makes a stable test flaky is reported as unstable', () => {
-  const r = tl(['try', '--replace', "test/a.test.js::process.env.BREAK !== '1'::Math.random() < 0.5", '--repeats', '8']);
+  const r = tl(['try', '--replace', "test/a.test.js::process.env.BREAK !== '1'::Math.random() < 0.5", '--repeats', '12']); // all 12 runs agreeing by chance: ~1 in 2000
   assert.equal(eff(r, 'test: stable').kind, 'unstable');
 });
 
