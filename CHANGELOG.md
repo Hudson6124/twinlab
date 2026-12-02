@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Go: the package summary line (`ok  pkg  0.01s`) is no longer counted as a test.
+- CI covers Go on macOS; the Docker test checks that a file outside the mounts is invisible.
+
 ## 0.1.0
 
 First public release.
