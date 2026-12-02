@@ -1,0 +1,54 @@
+{
+  "name": "twin-lab",
+  "version": "0.1.0",
+  "description": "See what a change does before it touches the real thing: sandboxed copies, a learned baseline, and a list of every outcome a change moved. For pull requests, AI agents (MCP) and any language.",
+  "type": "module",
+  "bin": {
+    "twin-lab": "bin/twinlab.js",
+    "twinlab": "bin/twinlab.js",
+    "twin": "bin/twinlab.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "files": [
+    "bin",
+    "src",
+    "action.yml",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test --test-timeout=600000 test/*.test.js",
+    "demo": "sh examples/demo.sh"
+  },
+  "keywords": [
+    "ai",
+    "agents",
+    "mcp",
+    "sandbox",
+    "regression",
+    "pull-request",
+    "github-action",
+    "ci",
+    "testing",
+    "experiments",
+    "bisect",
+    "delta-debugging",
+    "claude",
+    "cursor",
+    "codex",
+    "copilot"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hudson6124/twinlab.git"
+  },
+  "homepage": "https://github.com/Hudson6124/twinlab#readme",
+  "bugs": {
+    "url": "https://github.com/Hudson6124/twinlab/issues"
+  }
+}

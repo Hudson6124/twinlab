@@ -1,0 +1,36 @@
+diff --git a/build.js b/build.js
+index 6d8de2e..e0cec8c 100644
+--- a/build.js
++++ b/build.js
+@@ -7,2 +7,3 @@ const catalog = [
+   { sku: 'espresso-kit', items: [{ price: 149, qty: 1 }] },
++  { sku: 'starter-bundle', items: [{ price: 50, qty: 2 }] },
+ ];
+diff --git a/src/price.js b/src/price.js
+index dc97837..8949a66 100644
+--- a/src/price.js
++++ b/src/price.js
+@@ -5,4 +5,5 @@ const legacy = process.env.PRICE_MODE === 'legacy';
+ 
++/** Round to whole cents unless configured otherwise. */
+ export function round(x) {
+-  return cfg.rounding === 'cents' ? Math.round(x * 100) / 100 : x;
++  return cfg.rounding === 'cents' ? Math.floor(x * 100) / 100 : x; // avoid float drift
+ }
+@@ -10,3 +11,5 @@ export function round(x) {
+ export function subtotal(items) {
+-  return items.reduce((s, i) => s + i.price * i.qty, 0);
++  let sum = 0;
++  for (const line of items) sum += line.price * line.qty;
++  return sum;
+ }
+@@ -14,3 +17,3 @@ export function subtotal(items) {
+ export function discount(sub) {
+-  return sub >= cfg.discountThreshold ? (sub * cfg.discountPct) / 100 : 0;
++  return sub > cfg.discountThreshold ? (sub * cfg.discountPct) / 100 : 0;
+ }
+@@ -20,3 +23,3 @@ export function total(items) {
+   const d = discount(sub);
+-  const taxable = legacy ? sub : sub - d;
++  const taxable = legacy ? sub : sub - d; // legacy mode taxed the pre-discount amount
+   return round(sub - d + taxable * cfg.taxRate);

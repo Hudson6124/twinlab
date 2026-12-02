@@ -1,0 +1,7 @@
+{
+  "taxRate": 0.08,
+  "discountThreshold": 100,
+  "discountPct": 10,
+  "rounding": "cents",
+  "freeShippingAt": 75
+}

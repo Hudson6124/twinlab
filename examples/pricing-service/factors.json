@@ -1,0 +1,8 @@
+{
+  "factors": [
+    { "name": "threshold $50",   "changes": [{ "type": "json", "path": "config.json", "set": { "discountThreshold": 50 } }] },
+    { "name": "20% discount",    "changes": [{ "type": "json", "path": "config.json", "set": { "discountPct": 20 } }] },
+    { "name": "no rounding",     "changes": [{ "type": "json", "path": "config.json", "set": { "rounding": "none" } }] },
+    { "name": "legacy tax mode", "changes": [{ "type": "env", "vars": { "PRICE_MODE": "legacy" } }] }
+  ]
+}

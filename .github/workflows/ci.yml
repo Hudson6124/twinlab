@@ -1,0 +1,60 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-22.04, ubuntu-24.04]
+        node: [20, 22]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Linux sandbox (bubblewrap)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap
+          # Ubuntu 24.04 restricts unprivileged user namespaces; bubblewrap needs them.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Toolchains for the Go and Rust fixtures
+        run: go version && cargo --version
+      - run: npm test
+        env:
+          TWINLAB_TEST_NETWORK: '1'
+      - run: npm run demo
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: docker version
+      - name: Docker isolation end to end
+        run: node --test --test-timeout=600000 --test-name-pattern="docker" test/e2e.test.js
+
+  # Runs the published GitHub Action against this repository's example project.
+  action:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./
+        id: twinlab
+        with:
+          working-directory: examples/pricing-service
+          fail-on: never
+      - run: echo "regressions=${{ steps.twinlab.outputs.regressions }} fixed=${{ steps.twinlab.outputs.fixed }}"

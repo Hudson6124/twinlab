@@ -1,0 +1,122 @@
+name: TwinLab check
+description: Run every pull request against sandboxed copies of the base commit and comment with what it changed — regressions, fixes and everything else that moved.
+author: Hudson6124
+branding:
+  icon: activity
+  color: purple
+
+inputs:
+  base:
+    description: Commit or ref to compare against. Defaults to the pull request's base commit (or the previous commit on push).
+    default: ''
+  fail-on:
+    description: "When to fail the job: regressions (default), any (any observable change) or never."
+    default: regressions
+  comment:
+    description: Post (and keep updating) one comment on the pull request with the results.
+    default: 'true'
+  repeats:
+    description: How many times to run the base commit to learn what's normal and what's noise.
+    default: '2'
+  network:
+    description: "Let builds and tests reach the network: off (default) or on."
+    default: 'off'
+  isolation:
+    description: "auto (bubblewrap on Linux, Seatbelt on macOS) or docker (runs in the project's devcontainer / toolchain image)."
+    default: auto
+  image:
+    description: Container image for isolation docker (default - devcontainer image, else a standard image for the stack).
+    default: ''
+  env:
+    description: "Test-only environment variables, one NAME=value per line (.env files are never copied into the lab)."
+    default: ''
+  working-directory:
+    description: Folder inside the repository to check.
+    default: '.'
+  github-token:
+    description: Token used to comment on the pull request.
+    default: ${{ github.token }}
+
+outputs:
+  regressions:
+    description: Number of regressions found.
+    value: ${{ steps.check.outputs.regressions }}
+  fixed:
+    description: Number of previously failing outcomes the change fixed.
+    value: ${{ steps.check.outputs.fixed }}
+  report:
+    description: Path to the markdown report.
+    value: ${{ steps.check.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare the sandbox
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = "Linux" ] && [ "${{ inputs.isolation }}" != "docker" ]; then
+          command -v bwrap >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap >/dev/null)
+          # Ubuntu 24.04 blocks unprivileged user namespaces by default; bubblewrap needs them.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 || true
+        fi
+        node --version
+
+    - name: Run TwinLab
+      id: check
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TWINLAB_HOME: ${{ runner.temp }}/twinlab
+        INPUT_BASE: ${{ inputs.base }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+        INPUT_ENV: ${{ inputs.env }}
+      run: |
+        base="${INPUT_BASE:-${PR_BASE:-}}"
+        if [ -z "$base" ] && [ -n "${PUSH_BEFORE:-}" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then base="$PUSH_BEFORE"; fi
+        if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then git fetch --no-tags --depth=50 origin "$base" || true; fi
+        report="$RUNNER_TEMP/twinlab-check.md"
+        args=(check . --markdown "$report" --fail-on never --repeats "${{ inputs.repeats }}" --json)
+        [ -n "$base" ] && args+=(--base "$base")
+        [ "${{ inputs.network }}" = "on" ] && args+=(--online)
+        [ "${{ inputs.isolation }}" = "docker" ] && args+=(--docker)
+        [ -n "${{ inputs.image }}" ] && args+=(--image "${{ inputs.image }}")
+        tl="node ${{ github.action_path }}/bin/twinlab.js"
+        # Lab variables have to exist before the baseline is learned, so they are passed via init-time env.
+        while IFS= read -r line; do [ -n "$line" ] && export "TWINLAB_LAB_ENV_${line%%=*}=${line#*=}"; done <<< "$INPUT_ENV"
+        set +e
+        $tl "${args[@]}" > "$RUNNER_TEMP/twinlab-check.json"
+        code=$?
+        set -e
+        if [ ! -s "$report" ]; then
+          echo "TwinLab could not run (exit $code)."; cat "$RUNNER_TEMP/twinlab-check.json" || true
+          printf '<!-- twinlab-check -->\n## 🧪 TwinLab check\n\n⚠️ TwinLab could not run on this pull request. See the job log.\n' > "$report"
+          echo "regressions=-1" >> "$GITHUB_OUTPUT"
+        else
+          node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(`regressions=${r.summary.regressions}\nfixed=${r.summary.fixed}\nother=${r.summary.other}\nstatus=${r.status}`)' "$RUNNER_TEMP/twinlab-check.json" >> "$GITHUB_OUTPUT"
+        fi
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        cat "$report" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && github.event.pull_request.number
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+        REPORT: ${{ steps.check.outputs.report }}
+      run: |
+        # One comment per pull request, updated on every push.
+        id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- twinlab-check -->")) | .id' | tail -1)
+        body=$(node -e 'process.stdout.write(JSON.stringify({body:require("fs").readFileSync(process.argv[1],"utf8")}))' "$REPORT")
+        if [ -n "$id" ]; then echo "$body" | gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" --input - >/dev/null
+        else echo "$body" | gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --input - >/dev/null; fi || echo "::warning::Could not comment on the pull request (needs permissions: pull-requests: write)."
+
+    - name: Decide
+      shell: bash
+      run: |
+        r="${{ steps.check.outputs.regressions }}"; s="${{ steps.check.outputs.status }}"; o="${{ steps.check.outputs.other }}"
+        case "${{ inputs.fail-on }}" in
+          regressions) if [ "$r" != "0" ] || [ "$s" = "error" ]; then echo "::error::TwinLab found ${r} regression(s)."; exit 1; fi ;;
+          any) if [ "$r" != "0" ] || [ "${o:-0}" != "0" ] || [ "${{ steps.check.outputs.fixed }}" != "0" ]; then echo "::error::TwinLab saw observable changes."; exit 1; fi ;;
+        esac
