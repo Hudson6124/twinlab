@@ -64,6 +64,7 @@ export function parseTests(text) {
   let m;
   for (const raw of stripAnsi(text).split('\n')) {
     const line = raw.replace(/\s+$/, '');
+    if (/^(ok|FAIL|\?)\s+\S+\t/.test(line)) continue; // go test package summary ("ok  \tpkg\t0.01s"), not a test
     if ((m = line.match(/^\s*(not ok|ok)\s+(?:\d+\s+)?(?:-\s+)?(?!\|)(.+?)(?:\s+#\s*(SKIP|TODO)\b.*)?$/i))) {
       add(m[2], m[3] ? 'skip' : m[1].toLowerCase() === 'ok' ? 'pass' : 'fail');
     } else if ((m = line.match(/^\s*(✓|✔|√)\s+(.+)$/))) add(m[2], 'pass');

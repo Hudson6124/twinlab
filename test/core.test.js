@@ -8,7 +8,7 @@ test('parses node:test spec, TAP, jest, pytest, go and cargo output', () => {
     '✔ adds numbers (0.4ms)', '✖ handles nulls (1.2ms)', '✖ failing tests:', '✖ handles nulls (1.2ms)',
     'ok 1 - tap passes', 'not ok 2 - tap fails', 'ok 3 - tap skipped # SKIP no db',
     'PASSED tests/test_a.py::test_one', 'FAILED tests/test_a.py::test_two - AssertionError',
-    '--- PASS: TestGo (0.00s)', '--- FAIL: TestGoBad (0.01s)',
+    '--- PASS: TestGo (0.00s)', '--- FAIL: TestGoBad (0.01s)', 'ok  \texample.com/calc\t(cached)', 'FAIL\texample.com/bad\t0.01s',
     'test parser::works ... ok', 'test parser::breaks ... FAILED',
     ' ✓ src/a.test.ts > suite > vitest case 3ms', '✖ 15 problems (15 errors, 0 warnings)',
   ].join('\n'));

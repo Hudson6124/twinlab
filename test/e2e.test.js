@@ -681,8 +681,12 @@ test('docker isolation: runs in a container with only the run folder mounted', {
   assert.match(b.behavior, /8 tests \(8 pass/);
   const t = tl(['try', '--lab', 'dock', '--set', 'config.json:discountThreshold=50'], { timeout: 900_000 });
   assert.ok(eff(t, 'test: free shipping'), JSON.stringify(t.effects));
-  const peek = tl(['exec', '--lab', 'dock', `ls ${os.homedir()} 2>&1 | head -3; cat /etc/os-release | head -1; node -e "require('net').connect({host:'1.1.1.1',port:443}).on('error',e=>console.log('net '+e.code))"`]);
-  assert.match(peek.stdout, /No such file|cannot access/, 'the host home folder is not visible');
+  // A file outside every mount (TMP is only a parent of the lab folder) must not be visible in the container.
+  const planted = path.join(TMP, 'outside-the-mounts.txt');
+  fs.writeFileSync(planted, 'host secret\n');
+  const peek = tl(['exec', '--lab', 'dock', `cat ${planted} 2>&1 | head -1; cat /etc/os-release | head -1; node -e "require('net').connect({host:'1.1.1.1',port:443}).on('error',e=>console.log('net '+e.code))"`]);
+  assert.doesNotMatch(peek.stdout, /host secret/, 'files outside the run folder are not visible');
+  assert.match(peek.stdout, /No such file/);
   assert.match(peek.stdout, /Debian|Ubuntu|Alpine/i);
   assert.match(peek.stdout, /net E/);
 });

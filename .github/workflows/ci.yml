@@ -24,6 +24,10 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
       - name: Toolchains for the Go and Rust fixtures
         run: go version && cargo --version
       - run: npm test
